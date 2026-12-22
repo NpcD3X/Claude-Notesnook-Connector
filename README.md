@@ -96,7 +96,7 @@ Keep the key out of this repository, out of chat messages, and out of screenshot
 
 **If notes do not arrive:** Notesnook keeps failed inbox items under **Settings > Account > Inbox > Failed inbox items**. That list names the field that failed. A note that arrives as a code block is not in that list; it means the HTML was unbalanced (this server prevents that).
 
-**Tags (optional):** the Inbox API only accepts tag IDs, not tag names. To use a tag by name, right-click the tag in Notesnook, choose **Copy ID**, and add `name:24hexid` pairs to the optional `NOTESNOOK_TAGS` variable. You can also pass a 24-character tag ID directly in the tool call.
+**Tags (optional):** the Inbox API only accepts tag IDs, not tag names. You can set this up after installing: see [7d. Add tags](#7d-add-tags-optional).
 
 ## 6. Step 2: choose a host
 
@@ -355,6 +355,47 @@ To see logs: `docker compose -f deploy/docker/compose.yaml logs -f`. The server 
    With Tailscale Funnel (beta), run `tailscale funnel 8787` on the server and use the `https://<machine>.<tailnet>.ts.net` URL it prints as `PUBLIC_URL`. Funnel requires MagicDNS, HTTPS certificates and the funnel node attribute in your tailnet policy. The maintainers did not run Funnel.
 
 7. The connector URL is `https://notes.example.com/mcp` (or your tunnel hostname plus `/mcp`).
+
+### 7d. Add tags (optional)
+
+The Inbox API takes tag IDs, not names. `NOTESNOOK_TAGS` tells the server which ID belongs to which name.
+
+1. In Notesnook, create the tag if you do not have it. Right-click it and choose **Copy ID**.
+2. Write your tags as comma-separated `name:24hexid` pairs, without spaces. These IDs are made up:
+
+   ```
+   NOTESNOOK_TAGS=work:0123456789abcdef01234567,research:89abcdef0123456789abcdef
+   ```
+
+   A name may use letters, numbers, dashes and underscores.
+3. Add the value where your server runs:
+
+   - **Cloudflare dashboard:** open the Worker's **Settings > Variables and Secrets**, add `NOTESNOOK_TAGS`, and choose type **Secret** so that a later deploy does not remove it. Enter only the pairs, without `NOTESNOOK_TAGS=`.
+   - **Wrangler:** run the command below and paste only the pairs when asked.
+
+     ```bash
+     npx wrangler secret put NOTESNOOK_TAGS --config deploy/cloudflare/wrangler.toml
+     ```
+
+   - **Docker:** add the line to `deploy/docker/.env`, then recreate the container:
+
+     ```bash
+     docker compose -f deploy/docker/compose.yaml up -d
+     ```
+
+   - **Plain Node:** add the line to `/etc/claude-notesnook.env`, then restart the service:
+
+     ```bash
+     sudo systemctl restart claude-notesnook
+     ```
+
+4. Ask Claude to save a note tagged `work`, then check the tag in Notesnook.
+
+How tags behave:
+
+- A 24-character tag ID also works without `NOTESNOOK_TAGS`.
+- If a tag name is not configured, the note is **not saved**, and the error lists the configured names.
+- A `#hashtag` typed in the note text stays as text. It is not turned into a tag.
 
 ## 8. Step 4: add it to Claude
 
