@@ -148,7 +148,7 @@ export function assertPayloadSize(serialized, limit = MAX_PAYLOAD_BYTES) {
 }
 
 /**
- * Saves one note. Returns { ok: true, status, confirmed }. `confirmed` is true
+ * Saves one note. Returns { ok: true, status, confirmed, sent }. `confirmed` is true
  * only when Notesnook answered {"success":true}; a 200 with an unexpected body
  * is reported as not confirmed rather than silently claimed as saved.
  *
@@ -185,9 +185,9 @@ export async function saveNote(note, options = {}) {
     });
   } catch (error) {
     if (error?.name === "TimeoutError" || error?.name === "AbortError") {
-      throw new NotesnookError("Notesnook did not answer in time. Try again.", { code: "timeout" });
+      throw new NotesnookError("Notesnook did not answer in time, so the note may or may not have been saved. Check Notesnook before saving it again.", { code: "timeout" });
     }
-    throw new NotesnookError("Could not reach Notesnook. Check this server's network and try again.", {
+    throw new NotesnookError("Could not reach Notesnook. Check this server's network. The note may or may not have been sent, so check Notesnook before saving it again.", {
       code: "network",
     });
   }
@@ -206,7 +206,17 @@ export async function saveNote(note, options = {}) {
   }
 
   if (response.ok) {
-    return { ok: true, status: response.status, confirmed: json?.success === true };
+    return {
+      ok: true,
+      status: response.status,
+      confirmed: json?.success === true,
+      sent: {
+        tags: payload.tagIds?.length ?? 0,
+        notebooks: payload.notebookIds?.length ?? 0,
+        pinned: payload.pinned === true,
+        favorite: payload.favorite === true,
+      },
+    };
   }
 
   if (response.status === 400) {

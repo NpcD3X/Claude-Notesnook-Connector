@@ -223,12 +223,12 @@ test("client: timeouts and network failures have their own codes", async () => {
     });
   await assert.rejects(
     saveNote({ title: "t", body: "" }, { inboxKey: "k", fetchImpl: slow, timeoutMs: 10 }),
-    (error) => error.code === "timeout" && /did not answer in time/.test(error.message),
+    (error) => error.code === "timeout" && /did not answer in time.*may or may not have been saved/.test(error.message),
   );
 
   await assert.rejects(
     saveNote({ title: "t", body: "" }, { inboxKey: "k", fetchImpl: async () => Promise.reject(new TypeError("fetch failed")) }),
-    (error) => error.code === "network" && /Could not reach Notesnook/.test(error.message),
+    (error) => error.code === "network" && /Could not reach Notesnook.*check Notesnook before/.test(error.message),
   );
 });
 

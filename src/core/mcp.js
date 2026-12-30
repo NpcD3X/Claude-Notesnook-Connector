@@ -35,7 +35,10 @@ export const SAVE_NOTE_TOOL = Object.freeze({
   description:
     "Save one note to the owner's Notesnook inbox. Use it only when the user asks to save something. " +
     "The note appears in Notesnook after the next sync. This server is write-only: it cannot read, search, edit or delete notes. " +
-    "Tags are optional; use a tag name configured on this server or a 24-character Notesnook tag id.",
+    "Tags are optional; use a tag name configured on this server or a 24-character Notesnook tag id. " +
+    "Write the note so it makes sense without this conversation, and save the full content unless the user asks for a summary. " +
+    "Do not repeat the title as the first heading. Never include passwords, keys or tokens. " +
+    "If a save fails or times out, do not retry without asking: the note may already have arrived.",
   inputSchema: {
     type: "object",
     properties: {
@@ -89,6 +92,19 @@ export function saveNoteTool({ tagMap = {}, notebookMap = {} } = {}) {
     properties[field] = { ...properties[field], description: `${description} Configured: ${names.join(", ")}.` };
   }
   return { ...SAVE_NOTE_TOOL, inputSchema: { ...SAVE_NOTE_TOOL.inputSchema, properties } };
+}
+
+// Says what went with the note, so the client does not claim more than that.
+function sentSummary(args, sent) {
+  const list = (values) => [...new Set(values.map((value) => clip(value.trim(), 64)))].join(", ");
+  const parts = [];
+  if (sent.tags) parts.push(`tags: ${list(args.tags)}`);
+  if (sent.notebooks) parts.push(`notebooks: ${list(args.notebooks)}`);
+  if (sent.pinned) parts.push("pinned");
+  if (sent.favorite) parts.push("favorite");
+  if (!parts.length) return "";
+  const warning = sent.tags || sent.notebooks ? " Notesnook silently skips an ID that does not exist." : "";
+  return ` Sent with ${parts.join("; ")}.${warning}`;
 }
 
 function initializeResult(params) {
@@ -146,7 +162,7 @@ async function callTool(id, params, config, storage) {
     );
     const title = String(args.title).replace(/\s+/g, " ").trim();
     const text = saved.confirmed
-      ? `Saved "${title}" to Notesnook. It will appear in the app after the next sync.`
+      ? `Saved "${title}" to Notesnook. It will appear in the app after the next sync.${sentSummary(args, saved.sent)}`
       : `Notesnook accepted "${title}" (HTTP ${saved.status}) but did not confirm it. Check Settings > Account > Inbox > Failed inbox items.`;
     return rpcResult(id, { content: [{ type: "text", text }], isError: false });
   } catch (error) {
