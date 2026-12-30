@@ -12,6 +12,7 @@ export const SOURCE = "claude-notesnook";
 export const MAX_TITLE_LENGTH = 200;
 export const MAX_BODY_LENGTH = 100_000;
 export const MAX_TAGS = 20;
+export const MAX_NOTEBOOKS = 20;
 export const MAX_PAYLOAD_BYTES = 10 * 1024 * 1024;
 export const DEFAULT_TIMEOUT_MS = 20_000;
 
@@ -47,37 +48,39 @@ function requireText(value, name, { min = 0, max }) {
   }
 }
 
-function resolveTags(tags, tagMap) {
-  if (tags === undefined || tags === null) return [];
-  if (!Array.isArray(tags)) {
-    throw new NotesnookError("tags must be an array of strings.", { code: "invalid_input" });
+// Turns configured names or raw 24-character ids into ids, for tags and
+// notebooks alike.
+function resolveIds(values, map, { kind, field, max, variable }) {
+  if (values === undefined || values === null) return [];
+  if (!Array.isArray(values)) {
+    throw new NotesnookError(`${field} must be an array of strings.`, { code: "invalid_input" });
   }
-  if (tags.length > MAX_TAGS) {
-    throw new NotesnookError(`At most ${MAX_TAGS} tags are allowed.`, { code: "invalid_input" });
+  if (values.length > max) {
+    throw new NotesnookError(`At most ${max} ${field} are allowed.`, { code: "invalid_input" });
   }
 
   const ids = [];
-  for (const tag of tags) {
-    if (typeof tag !== "string") {
-      throw new NotesnookError("Each tag must be a string.", { code: "invalid_input" });
+  for (const value of values) {
+    if (typeof value !== "string") {
+      throw new NotesnookError(`Each ${kind} must be a string.`, { code: "invalid_input" });
     }
-    const name = tag.trim();
-    if (!name) throw new NotesnookError("A tag must not be empty.", { code: "invalid_input" });
+    const name = value.trim();
+    if (!name) throw new NotesnookError(`A ${kind} must not be empty.`, { code: "invalid_input" });
     if (name.length > 64) {
-      throw new NotesnookError("A tag must be at most 64 characters.", { code: "invalid_input" });
+      throw new NotesnookError(`A ${kind} must be at most 64 characters.`, { code: "invalid_input" });
     }
 
     let id;
     if (/^[0-9a-f]{24}$/i.test(name)) {
       id = name.toLowerCase();
-    } else if (tagMap && Object.prototype.hasOwnProperty.call(tagMap, name.toLowerCase())) {
-      id = tagMap[name.toLowerCase()];
+    } else if (map && Object.prototype.hasOwnProperty.call(map, name.toLowerCase())) {
+      id = map[name.toLowerCase()];
     } else {
-      const known = tagMap ? Object.keys(tagMap).sort() : [];
+      const known = map ? Object.keys(map).sort() : [];
       throw new NotesnookError(
         known.length
-          ? `Unknown tag "${clip(name, 40)}". Configured tags: ${known.join(", ")}.`
-          : `Unknown tag "${clip(name, 40)}". No tag names are configured; use a 24-character Notesnook tag id or set NOTESNOOK_TAGS.`,
+          ? `Unknown ${kind} "${clip(name, 40)}". Configured ${field}: ${known.join(", ")}.`
+          : `Unknown ${kind} "${clip(name, 40)}". No ${kind} names are configured; use a 24-character Notesnook ${kind} id or set ${variable}.`,
         { code: "invalid_input" },
       );
     }
@@ -86,13 +89,21 @@ function resolveTags(tags, tagMap) {
   return ids;
 }
 
+function flag(value, name) {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== "boolean") {
+    throw new NotesnookError(`${name} must be true or false.`, { code: "invalid_input" });
+  }
+  return value;
+}
+
 /**
  * Builds the exact JSON payload the Inbox API expects. Throws NotesnookError
  * with code "invalid_input" for bad input; the error never contains the inbox
  * key because the key is not part of this function.
  */
-export function buildPayload(note, tagMap = {}) {
-  const { title, body, tags } = note ?? {};
+export function buildPayload(note, tagMap = {}, notebookMap = {}) {
+  const { title, body, tags, notebooks, pinned, favorite } = note ?? {};
   requireText(title, "title", { min: 1, max: MAX_TITLE_LENGTH });
   if (typeof body !== "string") {
     throw new NotesnookError("body must be a string.", { code: "invalid_input" });
@@ -112,8 +123,17 @@ export function buildPayload(note, tagMap = {}) {
     throw new NotesnookError("title must not be empty.", { code: "invalid_input" });
   }
 
-  const tagIds = resolveTags(tags, tagMap);
+  const tagIds = resolveIds(tags, tagMap, { kind: "tag", field: "tags", max: MAX_TAGS, variable: "NOTESNOOK_TAGS" });
   if (tagIds.length) payload.tagIds = tagIds;
+  const notebookIds = resolveIds(notebooks, notebookMap, {
+    kind: "notebook",
+    field: "notebooks",
+    max: MAX_NOTEBOOKS,
+    variable: "NOTESNOOK_NOTEBOOKS",
+  });
+  if (notebookIds.length) payload.notebookIds = notebookIds;
+  if (flag(pinned, "pinned")) payload.pinned = true;
+  if (flag(favorite, "favorite")) payload.favorite = true;
   return payload;
 }
 
@@ -132,13 +152,14 @@ export function assertPayloadSize(serialized, limit = MAX_PAYLOAD_BYTES) {
  * only when Notesnook answered {"success":true}; a 200 with an unexpected body
  * is reported as not confirmed rather than silently claimed as saved.
  *
- * @param {{title: string, body: string, tags?: string[]}} note
- * @param {{inboxKey: string, tagMap?: Record<string, string>, fetchImpl?: typeof fetch, timeoutMs?: number}} options
+ * @param {{title: string, body: string, tags?: string[], notebooks?: string[], pinned?: boolean, favorite?: boolean}} note
+ * @param {{inboxKey: string, tagMap?: Record<string, string>, notebookMap?: Record<string, string>, fetchImpl?: typeof fetch, timeoutMs?: number}} options
  */
 export async function saveNote(note, options = {}) {
   const {
     inboxKey,
     tagMap = {},
+    notebookMap = {},
     fetchImpl = fetch,
     timeoutMs = DEFAULT_TIMEOUT_MS,
   } = options;
@@ -147,7 +168,7 @@ export async function saveNote(note, options = {}) {
     throw new NotesnookError("The Notesnook inbox key is not configured.", { code: "config" });
   }
 
-  const payload = buildPayload(note, tagMap);
+  const payload = buildPayload(note, tagMap, notebookMap);
   const serialized = JSON.stringify(payload);
   assertPayloadSize(serialized);
 

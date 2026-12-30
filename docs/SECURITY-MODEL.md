@@ -67,6 +67,7 @@ The file adapter hashes keys into 64-hex filenames, writes atomically (temporary
 | Title | 1 to 200 characters |
 | Body | 0 to 100,000 characters |
 | Tags | 0 to 20, each up to 64 characters |
+| Notebooks | 0 to 20, each up to 64 characters |
 | Payload guard | 10 MB (Notesnook's documented limit) |
 | MCP request body | 512 KB |
 | Save rate | 6 per minute by default (1 to 30) |
@@ -91,7 +92,8 @@ The HTML builder escapes all text, only links `http(s)` URLs, and opens/closes e
 - **Single instance.** File storage is not safe for multiple processes writing the same key. KV is eventually consistent. Run one instance per owner.
 - **DCR is open.** Anyone can register a client, but only the owner can authorize it with the password. Registrations are signed, so they cannot be used to fill storage.
 - **Claude Code is not verified.** It uses CIMD; this server does not support CIMD by design.
-- **No notebook, favorite, pinned or attachment fields.** v1 exposes one tool with title, body and tags.
+- **No read-only, archive or attachment fields.** There is one tool: title, body, tags, notebooks, pinned and favorite.
+- **Configured names are visible to the client.** `tools/list` includes your tag and notebook names (not their IDs), so anyone holding a valid access token can read those names.
 
 ## What was not tested
 

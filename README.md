@@ -1,6 +1,6 @@
 # Claude Notesnook
 
-Claude Notesnook is a small, self-hosted MCP server that lets Claude save a note into your own Notesnook account. It exposes one tool, `save_note(title, body, tags?)`, and sends the note to Notesnook's Inbox API. It is write-only: it cannot read, search, edit or delete your notes.
+Claude Notesnook is a small, self-hosted MCP server that lets Claude save a note into your own Notesnook account. It exposes one tool, `save_note(title, body, tags?, notebooks?, pinned?, favorite?)`, and sends the note to Notesnook's Inbox API. It is write-only: it cannot read, search, edit or delete your notes.
 
 > **Not affiliated.** This is an independent project. It is not made by, endorsed by or associated with Notesnook (Streetwriters) or Anthropic. It only uses Notesnook's public Inbox API. **Use at your own risk; no warranty** (see [LICENSE](LICENSE)).
 
@@ -96,7 +96,7 @@ Keep the key out of this repository, out of chat messages, and out of screenshot
 
 **If notes do not arrive:** Notesnook keeps failed inbox items under **Settings > Account > Inbox > Failed inbox items**. That list names the field that failed. A note that arrives as a code block is not in that list; it means the HTML was unbalanced (this server prevents that).
 
-**Tags (optional):** the Inbox API only accepts tag IDs, not tag names. You can set this up after installing: see [7d. Add tags](#7d-add-tags-optional).
+**Tags and notebooks (optional):** the Inbox API only accepts IDs, not names. You can set this up after installing: see [7d. Add tags and notebooks](#7d-add-tags-and-notebooks-optional).
 
 ## 6. Step 2: choose a host
 
@@ -356,7 +356,7 @@ To see logs: `docker compose -f deploy/docker/compose.yaml logs -f`. The server 
 
 7. The connector URL is `https://notes.example.com/mcp` (or your tunnel hostname plus `/mcp`).
 
-### 7d. Add tags (optional)
+### 7d. Add tags and notebooks (optional)
 
 The Inbox API takes tag IDs, not names. `NOTESNOOK_TAGS` tells the server which ID belongs to which name.
 
@@ -396,6 +396,18 @@ How tags behave:
 - A 24-character tag ID also works without `NOTESNOOK_TAGS`.
 - If a tag name is not configured, the note is **not saved**, and the error lists the configured names.
 - A `#hashtag` typed in the note text stays as text. It is not turned into a tag.
+
+**Notebooks** work the same way, with `NOTESNOOK_NOTEBOOKS`. Right-click a notebook, choose **Copy ID**, and add the pairs where your server runs, as in step 3. A notebook name is 1 to 64 characters and may contain anything except commas and colons:
+
+```
+NOTESNOOK_NOTEBOOKS=projects:0123456789abcdef01234567,reading list:89abcdef0123456789abcdef
+```
+
+Then ask, for example, "save this to my projects notebook". The configured tag and notebook names are listed in the tool description, so Claude can see them; reconnect the connector if it still shows the old ones.
+
+**Check the first note.** Notesnook silently skips a tag or notebook ID that does not exist: the note arrives without it, and the server is not told.
+
+**Pin and favorite:** ask Claude to "pin this note" or "add it to favorites". No setup is needed.
 
 ## 8. Step 4: add it to Claude
 
@@ -491,6 +503,8 @@ Rotating `SIGNING_SECRET` invalidates access tokens and the signed client regist
 | **500 `server_misconfigured`** | A required variable is missing or too weak. | The response names the variable and the rule, never the value. Set it and restart. `healthz` gives the same message. |
 | **The sign-in page says the form expired** | More than 15 minutes passed, the server restarted and lost in-memory state, or the system clock is wrong. | Start again from Claude. Use file/KV storage, not memory. Check the server clock. |
 | **"Unknown tag"** | The tag name is not configured and is not a 24-character ID. | Add `NOTESNOOK_TAGS=name:24hexid` or pass the tag ID. |
+| **A tag or notebook is missing from the saved note** | The configured ID is wrong or was deleted. Notesnook skips it without an error. | Copy the ID again and update the setting. |
+| **"Unknown notebook"** | The name is not configured and is not a 24-character ID. | Add `NOTESNOOK_NOTEBOOKS=name:24hexid` or pass the notebook ID. |
 | **"title/body must be at most …"** | The note exceeds the caps (200 title characters, 100,000 body characters, 20 tags). | Shorten the note or split it. |
 | **Docker: permission denied on `/data`** | A bind mount is owned by another user. | Use the named volume from the compose file, or `chown 1000:1000` the bind-mount directory. |
 | **Correct password, but the sign-in page does nothing** | An older version of this server blocked the redirect back to Claude in Chromium-based browsers (seen in Brave). A wrong password still showed an error, which made it look like a password problem. | Update to the current version and redeploy. |
@@ -510,7 +524,7 @@ Rotating `SIGNING_SECRET` invalidates access tokens and the signed client regist
 - **Brute-force limit.** Five wrong passwords lock the login for 15 minutes. The comparison is constant-time after hashing both sides.
 - **Secrets only in the environment.** The inbox key, owner password and signing secret are never in the repository, logs, responses or error messages. Error text that could echo a secret is redacted.
 - **Small blast radius.** The only outbound call is `https://inbox.notesnook.com/`. The server has no telemetry and no other third-party calls. It cannot read your notes.
-- **Bounded input.** Title 200 characters, body 100,000 characters, 20 tags, a 10 MB payload guard, a 20-second Notesnook timeout, and a 6-per-minute default save limit.
+- **Bounded input.** Title 200 characters, body 100,000 characters, 20 tags, 20 notebooks, a 10 MB payload guard, a 20-second Notesnook timeout, and a 6-per-minute default save limit.
 
 The full threat model, including what an attacker with the URL or a stolen token can do, is in [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md).
 
@@ -521,6 +535,7 @@ The full threat model, including what an attacker with the URL or a stolen token
 | Title | 1 to 200 characters | Server validation |
 | Body | 0 to 100,000 characters | Server validation |
 | Tags | 0 to 20, each up to 64 characters | Server validation |
+| Notebooks | 0 to 20, each up to 64 characters | Server validation |
 | Payload | 10 MB | Notesnook's documented Inbox limit; also guarded by the server |
 | Save rate | 6 per minute by default (1 to 30) | Server, per owner |
 | Notesnook rate | 60 per minute per IP | Notesnook |
@@ -540,6 +555,7 @@ All values come from the environment. Required values stop the server if missing
 | `SIGNING_SECRET` | Yes | — | Signs access tokens, client registrations and the login form. At least 32 characters. Generate with `openssl rand -base64 48`. |
 | `PUBLIC_URL` | Yes | — | The public HTTPS origin, no path or trailing slash, for example `https://notes.example.com`. `http://` is allowed only for `localhost`/`127.0.0.1`. The example domain is refused. |
 | `NOTESNOOK_TAGS` | No | empty | Comma-separated `name:24hexid` pairs, for example `work:0123456789abcdef01234567`. |
+| `NOTESNOOK_NOTEBOOKS` | No | empty | The same format, for notebooks. Names: up to 64 characters, no commas or colons. |
 | `RATE_LIMIT_PER_MINUTE` | No | `6` | `save_note` calls per minute, 1 to 30. |
 | `ACCESS_TOKEN_TTL_SECONDS` | No | `3600` | Access token lifetime, 300 to 86400. |
 | `REFRESH_TOKEN_TTL_SECONDS` | No | `2592000` | Refresh token lifetime, 3600 to 31622400. |
@@ -576,8 +592,8 @@ The Cloudflare path fits the free plan and needs no card. Docker and Node use ha
 **Does it work with Claude Code?**
 Not verified. Claude Code uses its own client metadata document (CIMD); this server deliberately does not fetch third-party metadata, so it advertises DCR only. Use claude.ai, Desktop or mobile.
 
-**Can I save attachments, notebooks or favorites?**
-No. v1 has one tool and sends a title, a body and optional tags. Notebook and favorite fields are not exposed.
+**Can I save attachments?**
+No. There is one tool. It sends a title, a body and, if you ask, tags, notebooks, pinned and favorite.
 
 **What markup can the body use?**
 Write normal Markdown. Notesnook only accepts HTML, so the server converts it:

@@ -3,6 +3,7 @@
 
 import {
   MAX_BODY_LENGTH,
+  MAX_NOTEBOOKS,
   MAX_TAGS,
   MAX_TITLE_LENGTH,
   NotesnookError,
@@ -57,6 +58,14 @@ export const SAVE_NOTE_TOOL = Object.freeze({
         maxItems: MAX_TAGS,
         description: "Optional tag names or 24-character Notesnook tag ids.",
       },
+      notebooks: {
+        type: "array",
+        items: { type: "string", maxLength: 64 },
+        maxItems: MAX_NOTEBOOKS,
+        description: "Optional notebook names or 24-character Notesnook notebook ids.",
+      },
+      pinned: { type: "boolean", description: "Pin the note. Only when the user asks." },
+      favorite: { type: "boolean", description: "Mark the note as a favorite. Only when the user asks." },
     },
     required: ["title", "body"],
     additionalProperties: false,
@@ -68,6 +77,19 @@ export const SAVE_NOTE_TOOL = Object.freeze({
     openWorldHint: true,
   },
 });
+
+// Lists the configured names in the tool schema, so the client does not have to
+// guess them. Only a signed-in client can read this.
+export function saveNoteTool({ tagMap = {}, notebookMap = {} } = {}) {
+  const properties = { ...SAVE_NOTE_TOOL.inputSchema.properties };
+  for (const [field, map] of [["tags", tagMap], ["notebooks", notebookMap]]) {
+    const names = Object.keys(map).sort();
+    if (!names.length) continue;
+    const { description } = properties[field];
+    properties[field] = { ...properties[field], description: `${description} Configured: ${names.join(", ")}.` };
+  }
+  return { ...SAVE_NOTE_TOOL, inputSchema: { ...SAVE_NOTE_TOOL.inputSchema, properties } };
+}
 
 function initializeResult(params) {
   const requested = params && typeof params === "object" ? params.protocolVersion : undefined;
@@ -112,8 +134,15 @@ async function callTool(id, params, config, storage) {
 
   try {
     const saved = await saveNote(
-      { title: args.title, body: args.body, tags: args.tags },
-      { inboxKey: config.notesnookKey, tagMap: config.tagMap },
+      {
+        title: args.title,
+        body: args.body,
+        tags: args.tags,
+        notebooks: args.notebooks,
+        pinned: args.pinned,
+        favorite: args.favorite,
+      },
+      { inboxKey: config.notesnookKey, tagMap: config.tagMap, notebookMap: config.notebookMap },
     );
     const title = String(args.title).replace(/\s+/g, " ").trim();
     const text = saved.confirmed
@@ -161,7 +190,7 @@ export async function handleRpc(message, config, storage) {
     case "ping":
       return { body: rpcResult(id, {}) };
     case "tools/list":
-      return { body: rpcResult(id, { tools: [SAVE_NOTE_TOOL] }) };
+      return { body: rpcResult(id, { tools: [saveNoteTool(config)] }) };
     case "tools/call":
       return { body: await callTool(id, message.params, config, storage) };
     default:
