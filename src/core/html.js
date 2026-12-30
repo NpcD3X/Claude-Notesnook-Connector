@@ -9,6 +9,13 @@ const SAFE_URL = /^https?:\/\/[^\s<>"']+$/i;
 const PLACEHOLDER = /\u0000(\d+)\u0000/g;
 const MAX_LIST_DEPTH = 6;
 const MAX_QUOTE_DEPTH = 4;
+// Bigger tables are kept as plain lines: a padded grid can grow far past the
+// size of the text it came from.
+const MAX_TABLE_COLUMNS = 50;
+const MAX_TABLE_CELLS = 2000;
+const FENCE = /^(?:`{3,}[^`]*|~{3,}.*)$/;
+// A line that starts another block ends a table, even if it holds a pipe.
+const BLOCK_START = /^(?:#{1,6}\s|>|```|~~~|[-*+\u2022]\s|\d{1,9}[.)]\s)/;
 
 export const escapeHtml = (value) =>
   String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -39,6 +46,10 @@ function holdCode(text, hold) {
   for (const run of runs) {
     const size = run[0].length;
     if (run.index < done) continue;
+    // An escaped backtick (\`) does not open code.
+    let slashes = 0;
+    while (text[run.index - 1 - slashes] === "\\") slashes += 1;
+    if (slashes % 2) continue;
     const group = byLength.get(size);
     while (group.next < group.starts.length && group.starts[group.next] <= run.index) group.next += 1;
     const end = group.starts[group.next];
@@ -85,7 +96,9 @@ function emphasis(text) {
     let canClose = hasPrev;
     if (mark === "*" && run.length >= 2) {
       // Two globs in one sentence ("src/**/a and lib/**/b") are not bold.
-      if (prev === "/" || next === "/") canOpen = canClose = false;
+      // Nor is a power (a**2, 2**n).
+      const power = (/[\p{L}\p{N})]/u.test(prev) && /\p{N}/u.test(next)) || (/\p{N}/u.test(prev) && WORD.test(next));
+      if (prev === "/" || next === "/" || power) canOpen = canClose = false;
     } else if (mark !== "~") {
       canOpen &&= prev === "" || BEFORE_OPEN.test(prev);
       canClose &&= !WORD.test(next);
@@ -128,6 +141,7 @@ const MARKDOWN_LINK = new RegExp(
   String.raw`!?\[([^\[\]\n]*)\]\((https?:\/\/${URL_PART}+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)`,
   "g",
 );
+const URL_OR_ESCAPE = new RegExp(String.raw`(https?:\/\/[^\s<>"'\u0000]+)|${ESCAPED.source}`, "g");
 const ANGLE_LINK = /<(https?:\/\/[^\s<>"'\u0000]+)>/g;
 const BARE_URL = /https?:\/\/[^\s<>"'\u0000]+/g;
 
@@ -144,7 +158,8 @@ export function inlineHtml(value) {
   const anchor = (url, label) => hold(`<a href="${escapeAttr(url)}">${label}</a>`);
 
   let text = holdCode(String(value).replace(/\u0000/g, ""), hold);
-  text = text.replace(ESCAPED, (_, char) => hold(escapeHtml(char)));
+  // Inside an address a backslash escape is simply removed, so it stays whole.
+  text = text.replace(URL_OR_ESCAPE, (_, url, char) => (url ? url.replace(ESCAPED, "$1") : hold(escapeHtml(char))));
 
   text = text.replace(MARKDOWN_LINK, (all, label, url) => {
     if (!SAFE_URL.test(url)) return all;
@@ -237,16 +252,16 @@ function blocks(lines, depth) {
   const item = (kind, indent, content, { number, checked } = {}) => {
     while (lists.length && indent < lists[lists.length - 1].indent) endItem();
     let top = lists[lists.length - 1];
-    const deeper = top && indent > top.indent && lists.length < MAX_LIST_DEPTH;
-
-    if (top && !deeper && top.kind !== kind) {
-      endItem();
+    // At the same level (or past the depth limit) the item is either the next
+    // one in this list, or starts a list of another kind in its place.
+    if (top && (indent <= top.indent || lists.length >= MAX_LIST_DEPTH)) {
+      if (top.kind === kind) out.push("</li>");
+      else endItem();
       top = lists[lists.length - 1];
-    } else if (top && !deeper) {
-      out.push("</li>");
     }
 
-    if (deeper || !top || top.kind !== kind) {
+    const deeper = top && indent > top.indent && lists.length < MAX_LIST_DEPTH;
+    if (!top || deeper || top.kind !== kind) {
       if (kind === "check") out.push('<ul class="simple-checklist">');
       else if (kind === "ol") out.push(number !== 1 ? `<ol start="${number}">` : "<ol>");
       else out.push("<ul>");
@@ -261,7 +276,17 @@ function blocks(lines, depth) {
     }
   };
 
-  for (let i = 0; i < lines.length; i += 1) {
+  let i = 0;
+  const listLine = (kind, content, extra) => {
+    const indent = indentOf(lines[i]);
+    if (!FENCE.test(content)) return item(kind, indent, content, extra);
+    item(kind, indent, "", extra);
+    // Read the same line again as a fence indented inside the new item.
+    lines[i] = " ".repeat(indent + 2) + content;
+    i -= 1;
+  };
+
+  for (; i < lines.length; i += 1) {
     const raw = lines[i];
     const line = raw.trim();
     // A blank line does not end a list: the next line decides that.
@@ -274,16 +299,19 @@ function blocks(lines, depth) {
       // unclosed fence runs to the end of the note.
       place(indent);
       const [, fence, info] = match;
-      const language = info.trim().split(/\s+/)[0].toLowerCase();
+      // One word after the fence names the language. Anything else is text the
+      // writer meant to keep, so it becomes the first line of the block.
+      const label = info.trim();
+      const language = /^[a-z0-9+#.-]{1,30}$/i.test(label) ? label.toLowerCase() : "";
       const lead = raw.length - raw.trimStart().length;
       const closing = new RegExp(`^${fence[0]}{${fence.length},}$`);
-      const code = [];
+      const code = label && !language ? [label] : [];
       for (i += 1; i < lines.length && !closing.test(lines[i].trim()); i += 1) {
         let kept = 0;
         while (kept < lead && (lines[i][kept] === " " || lines[i][kept] === "\t")) kept += 1;
         code.push(lines[i].slice(kept));
       }
-      const attr = /^[a-z0-9+#.-]{1,30}$/.test(language) ? ` class="language-${language}"` : "";
+      const attr = language ? ` class="language-${language}"` : "";
       out.push(`<pre${attr}><code>${escapeHtml(code.join("\n"))}</code></pre>`);
     } else if (line.startsWith(">") && depth < MAX_QUOTE_DEPTH) {
       place(indent);
@@ -303,21 +331,30 @@ function blocks(lines, depth) {
     } else if (line.includes("|") && i + 1 < lines.length && isDividerRow(lines[i + 1].trim()) &&
       tableCells(line).length === tableCells(lines[i + 1].trim()).length) {
       place(indent);
-      const header = tableCells(line);
-      const row = (cells, tag) =>
-        `<tr>${header.map((_, n) => `<${tag}><p>${inlineHtml(cells[n] ?? "")}</p></${tag}>`).join("")}</tr>`;
-      const rows = [row(header, "th")];
-      for (i += 2; i < lines.length && lines[i].includes("|"); i += 1) {
-        rows.push(row(tableCells(lines[i].trim()), "td"));
+      const found = [line];
+      let end = i + 2;
+      for (; end < lines.length; end += 1) {
+        const next = lines[end].trim();
+        if (!next.includes("|") || BLOCK_START.test(next)) break;
+        found.push(next);
       }
-      i -= 1;
-      out.push(`<table><tbody>${rows.join("")}</tbody></table>`);
+      const rows = found.map(tableCells);
+      const width = rows.reduce((most, cells) => Math.max(most, cells.length), 0);
+      if (width > MAX_TABLE_COLUMNS || width * rows.length > MAX_TABLE_CELLS) {
+        for (const kept of [found[0], lines[i + 1].trim(), ...found.slice(1)]) out.push(`<p>${inlineHtml(kept)}</p>`);
+      } else {
+        // A row with more cells than the header widens the table.
+        const row = (cells, tag) =>
+          `<tr>${Array.from({ length: width }, (_, n) => `<${tag}><p>${inlineHtml(cells[n] ?? "")}</p></${tag}>`).join("")}</tr>`;
+        out.push(`<table><tbody>${rows.map((cells, n) => row(cells, n ? "td" : "th")).join("")}</tbody></table>`);
+      }
+      i = end - 1;
     } else if ((match = /^(?:[-*+\u2022]|\d{1,9}[.)])\s+\[([ xX])\](?:\s+(.*))?$/.exec(line))) {
-      item("check", indent, match[2] ?? "", { checked: match[1] !== " " });
+      listLine("check", match[2] ?? "", { checked: match[1] !== " " });
     } else if ((match = /^[-*+\u2022]\s+(.+)$/.exec(line))) {
-      item("ul", indent, match[1]);
+      listLine("ul", match[1]);
     } else if ((match = /^(\d{1,9})[.)]\s+(.+)$/.exec(line))) {
-      item("ol", indent, match[2], { number: Number(match[1]) });
+      listLine("ol", match[2], { number: Number(match[1]) });
     } else {
       place(indent);
       out.push(`<p>${inlineHtml(line.replace(/\\$/, ""))}</p>`);

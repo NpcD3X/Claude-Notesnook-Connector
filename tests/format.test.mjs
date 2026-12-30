@@ -33,7 +33,7 @@ test("format: fences may be tildes, longer, indented or left open", () => {
   is("````md\n```\nx\n```\n````", '<pre class="language-md"><code>```\nx\n```</code></pre>');
   is("  ```js\n  if (a) {\n    b();\n  }\n  ```", '<pre class="language-js"><code>if (a) {\n  b();\n}</code></pre>');
   is("```py\nprint(1)", '<pre class="language-py"><code>print(1)</code></pre>');
-  is('```"><script>\nx\n```', "<pre><code>x</code></pre>");
+  is('```"><script>\nx\n```', '<pre><code>"&gt;&lt;script&gt;\nx</code></pre>');
 });
 
 test("format: inline code is literal, also inside links", () => {
@@ -114,6 +114,44 @@ test("format: spaced-out lists and blocks inside items or quotes", () => {
   is("> - a\n> - b\n> > deeper", "<blockquote><ul><li>a</li><li>b</li></ul><blockquote><p>deeper</p></blockquote></blockquote>");
   is("> ```\n> x\n> ```", "<blockquote><pre><code>x</code></pre></blockquote>");
   is("+ plus\n## closed ##", "<ul><li>plus</li></ul><h2>closed</h2>");
+});
+
+test("format: every mix of nested list kinds stays balanced", () => {
+  is("- a\n  1. b\n  - c", "<ul><li>a<ol><li>b</li></ol><ul><li>c</li></ul></li></ul>");
+  const marks = ["- ", "1. ", "- [ ] ", "* ", ""];
+  const extras = ["x", "```", "> q", "| a |"];
+  let seed = 11;
+  const random = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let run = 0; run < 30000; run += 1) {
+    const input = Array.from({ length: 2 + random(12) }, () =>
+      " ".repeat(random(18)) + marks[random(marks.length)] + extras[random(random(4) ? 1 : 4)]).join(random(5) ? "\n" : "\n\n");
+    try {
+      assertBalanced(toHtml(input));
+    } catch (error) {
+      throw new Error(`input ${JSON.stringify(input)}\n${error.message}`);
+    }
+  }
+});
+
+test("format: nothing the writer typed is silently dropped", () => {
+  is("```npm install\nnpm test\n```", "<pre><code>npm install\nnpm test</code></pre>");
+  is("~~~ keep me ~~~\nx", "<pre><code>keep me ~~~\nx</code></pre>");
+  assert.match(toHtml("| a | b |\n|---|---|\n| 1 | 2 | 3 |"), /<p>3<\/p>/);
+  assert.match(toHtml("| a |\n|---|\n| 1 |\n## Pros | Cons\n- use a | b"), /<\/table><h2>Pros \| Cons<\/h2><ul>/);
+  is("- ```js\n  a = 1\n  ```\n- next", '<ul><li><pre class="language-js"><code>a = 1</code></pre></li><li>next</li></ul>');
+  is("Use \\` to quote `x`", "<p>Use ` to quote <code>x</code></p>");
+  is("[d](https://e.com/a\\_b)", '<p><a href="https://e.com/a_b">d</a></p>');
+  is("x = a**2 + b**2", "<p>x = a**2 + b**2</p>");
+});
+
+test("format: an oversized table stays as text instead of exploding", () => {
+  const input = `${"a|".repeat(12000)}\n${"-|".repeat(12000)}\n${"|\n".repeat(25000)}`;
+  const html = toHtml(input.slice(0, MAX_BODY_LENGTH));
+  assert.ok(html.length < MAX_BODY_LENGTH * 10, `${html.length}`);
+  assert.doesNotMatch(html, /<table/);
+  assertBalanced(html);
+  const many = toHtml(`|a|\n|-|\n${"|1|\n".repeat(3000)}`);
+  assert.doesNotMatch(many, /<table/);
 });
 
 test("format: random input never produces unbalanced or unknown markup", () => {
