@@ -185,6 +185,7 @@ test("mcp: tools/call saves through the Notesnook client", async () => {
       assert.equal(body.id, 7);
       assert.equal(body.result.isError, false);
       assert.match(body.result.content[0].text, /Saved "Meeting notes" to Notesnook/);
+      assert.match(body.result.content[0].text, /Sent with tags: work\. Notesnook silently skips/);
     },
   );
 
@@ -329,4 +330,21 @@ test("mcp: other paths are 404", async () => {
   const res = await handle(new Request("https://notes.test/"), testEnv(), undefined);
   assert.equal(res.status, 404);
   assert.equal((await res.json()).error, "not_found");
+});
+
+test("mcp: the confirmation lists only what was sent", async () => {
+  await withFetch(
+    async () => ok(),
+    async () => {
+      const own = memoryStorage();
+      const call = async (args) => {
+        const env = testEnv({ RATE_LIMIT_PER_MINUTE: "30" });
+        const request = await mcpRequest(rpc(1, "tools/call", { name: "save_note", arguments: { title: "t", body: "b", ...args } }), { env });
+        return (await (await coreHandle(request, env, own)).json()).result.content[0].text;
+      };
+      assert.doesNotMatch(await call({ tags: [], pinned: false }), /Sent with/);
+      const pinned = await call({ pinned: true, favorite: true });
+      assert.match(pinned, /Sent with pinned; favorite\.$/);
+    },
+  );
 });

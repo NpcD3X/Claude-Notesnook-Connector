@@ -498,6 +498,7 @@ Rotating `SIGNING_SECRET` invalidates access tokens and the signed client regist
 | **401 on every MCP call** | The access token expired and the refresh failed, or storage is unavailable. | Reconnect the connector. Check `/healthz`; a 500 `server_misconfigured` names the missing setting. On Cloudflare, check the `OAUTH_KV` binding. On Node/Docker, check that `STORAGE_DIR` is writable. |
 | **429 from the server** | More than 6 `save_note` calls in a minute (default). | Wait a minute. Raise `RATE_LIMIT_PER_MINUTE` (maximum 30) only if you need to. |
 | **429 from Notesnook** | Notesnook's own limit is 60 requests per minute per IP. | Wait a minute. This server's default limit is far below it. |
+| **A save timed out or could not connect** | The note may already have arrived. | Look in Notesnook before saving it again, or you may get two copies. |
 | **The note arrives as a code block** | The HTML sent to Notesnook was unbalanced. | This server builds balanced HTML itself, so this should not happen. Open an issue with the note body that caused it (remove anything private first). |
 | **Nothing appears in Notesnook** | The key expired or was revoked, the Inbox API is off, or the note failed after acceptance. | Create a new key and update the secret. Check **Settings > Account > Inbox > Failed inbox items**. Check the key's expiry. |
 | **500 `server_misconfigured`** | A required variable is missing or too weak. | The response names the variable and the rule, never the value. Set it and restart. `healthz` gives the same message. |
