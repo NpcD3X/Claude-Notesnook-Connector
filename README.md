@@ -4,6 +4,16 @@ Claude Notesnook is a small, self-hosted MCP server that lets Claude save a note
 
 > **Not affiliated.** This is an independent project. It is not made by, endorsed by or associated with Notesnook (Streetwriters) or Anthropic. It only uses Notesnook's public Inbox API. **Use at your own risk; no warranty** (see [LICENSE](LICENSE)).
 
+## Features
+
+- **Save from Claude:** ask Claude to save something and it lands in Notesnook.
+- **Markdown kept:** headings, code blocks, nested lists, checklists, tables, quotes, links and text styles.
+- **Organise:** tags and notebooks by name (optional setup), pin and favorite.
+- **Private:** write-only, password sign-in, and no copy of your notes is stored.
+- **Host it your way:** free Cloudflare Worker, Docker, or plain Node 22. No runtime dependencies.
+
+It cannot read, search, edit or delete notes, and it does not send attachments.
+
 ## Contents
 
 1. [What it is, and what it is not](#1-what-it-is-and-what-it-is-not)
