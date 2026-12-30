@@ -34,3 +34,26 @@ jobs:
           node --check src/adapters/kv-storage.js
       - name: Tests
         run: node tests/run.mjs
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -f deploy/docker/Dockerfile -t claude-notesnook:ci .
+      - name: Start it and check it answers
+        # Throwaway values for this job only. Nothing is sent to Notesnook.
+        run: |
+          docker run -d --name ci -p 127.0.0.1:8787:8787 \
+            -e NOTESNOOK_INBOX_KEY=ci-not-a-real-key \
+            -e OWNER_PASSWORD=ci-only-owner-password \
+            -e SIGNING_SECRET=ci-only-signing-secret-000000000000000000 \
+            -e PUBLIC_URL=http://localhost:8787 \
+            claude-notesnook:ci
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:8787/healthz
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8787/mcp)" = 401
+          docker exec ci node -e 'import("/app/src/core/html.js").then((m) => { if (m.toHtml("**x**") !== "<p><strong>x</strong></p>") process.exit(1) })'
+      - name: Logs
+        if: failure()
+        run: docker logs ci

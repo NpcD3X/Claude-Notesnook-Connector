@@ -48,7 +48,8 @@ export const SAVE_NOTE_TOOL = Object.freeze({
         type: "string",
         maxLength: MAX_BODY_LENGTH,
         description:
-          "Note body as plain text. Light Markdown is supported: ## headings, - bullets, 1. steps, **bold**, [text](https://url).",
+          "Note body as plain text with Markdown: ## headings, - bullets and 1. steps (indent to nest), - [ ] checklists, " +
+          "``` fenced code blocks, `inline code`, **bold**, *italic*, [text](https://url), > quotes, | tables | and --- dividers.",
       },
       tags: {
         type: "array",

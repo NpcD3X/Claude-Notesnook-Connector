@@ -23,7 +23,7 @@ test("docs: README has every required section", async () => {
   ];
   for (const section of sections) assert.ok(readme.includes(section), `README has: ${section}`);
   assert.match(readme, /not tested by the maintainers/i);
-  assert.match(readme, /Docker not verified/i);
+  assert.match(readme, /What is checked for Docker/i);
   assert.match(readme, /wrangler secret put NOTESNOOK_INBOX_KEY/);
   assert.match(readme, /docker compose -f deploy\/docker\/compose\.yaml/);
   assert.match(readme, /node \/opt\/claude-notesnook\/src\/adapters\/node\.js/);

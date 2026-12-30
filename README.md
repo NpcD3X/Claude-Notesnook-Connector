@@ -222,7 +222,7 @@ The connector URL is `https://claude-notesnook.<your-subdomain>.workers.dev/mcp`
 
 ### 7b. Docker
 
-> **Docker not verified.** Docker is not installed in the maintainers' environment. The Dockerfile and compose file are written to the documented Node 22 and Compose v2 behaviour, but the image was not built here.
+> **What is checked for Docker.** CI builds this image, starts it and checks that it answers. The compose file, a reverse proxy and a real Claude sign-in against a Docker host are **not tested by the maintainers**.
 
 1. Copy the example environment file and fill it in:
 
@@ -580,7 +580,24 @@ Not verified. Claude Code uses its own client metadata document (CIMD); this ser
 No. v1 has one tool and sends a title, a body and optional tags. Notebook and favorite fields are not exposed.
 
 **What markup can the body use?**
-Plain text with light Markdown: `##` headings, `-` bullets, `1.` steps, `>` quotes, `**bold**` and `[text](https://url)`. Raw HTML is escaped, never passed through, so a stray tag cannot turn the note into a code block.
+Write normal Markdown. Notesnook only accepts HTML, so the server converts it:
+
+| You write | You get |
+| --- | --- |
+| `#` to `######` | Headings (`#` and `##` both become heading 2) |
+| `-`, `*`, `+` or `1.` | Bullet and numbered lists, nested by indentation (up to 6 levels) |
+| `- [ ]` and `- [x]` | A checklist |
+| Three backticks or `~~~`, with an optional language | A code block, kept exactly as written |
+| `` `code` `` | Inline code |
+| `**bold**` / `__bold__`, `*italic*` / `_italic_`, `~~struck~~` | Bold, italic, strikethrough |
+| `[text](https://url)`, `<https://url>` or a bare address | A link |
+| `![alt](https://url)` | A link to the image |
+| `>` | A quote, which may hold lists and code |
+| Pipe rows with a `---` row under the header | A table |
+| `---` on its own line | A divider |
+| `\*` | A literal `*` |
+
+Differences from other Markdown: each line stays on its own line. Code blocks need fences (indented code is not detected). Footnotes, reference-style links, underlined headings and table column alignment are not supported. Raw HTML is escaped, never passed through, so a stray tag cannot turn the note into a code block.
 
 **How do I know it is working?**
 `curl -fsS https://your-host/healthz` returns `{"ok":true,"service":"claude-notesnook"}`, and a test note appears in Notesnook after a sync.
