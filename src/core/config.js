@@ -80,8 +80,9 @@ function integer(env, name, fallback, min, max) {
   return number;
 }
 
-function tagMap(env) {
-  const value = env.NOTESNOOK_TAGS;
+// NOTESNOOK_TAGS and NOTESNOOK_NOTEBOOKS share one format: name:id,name:id.
+function idMap(env, variable, namePattern, nameRule) {
+  const value = env[variable];
   if (value === undefined || value.trim() === "") return {};
   const map = {};
   for (const pair of value.split(",")) {
@@ -89,15 +90,13 @@ function tagMap(env) {
     if (!item) continue;
     const at = item.lastIndexOf(":");
     if (at <= 0) {
-      throw new ConfigError("NOTESNOOK_TAGS", "must be a comma-separated list of name:24-hex-id");
+      throw new ConfigError(variable, "must be a comma-separated list of name:24-hex-id");
     }
     const name = item.slice(0, at).trim().toLowerCase();
     const id = item.slice(at + 1).trim().toLowerCase();
-    if (!/^[a-z0-9_-]{1,40}$/.test(name)) {
-      throw new ConfigError("NOTESNOOK_TAGS", "tag names may use letters, numbers, dashes and underscores");
-    }
+    if (!namePattern.test(name)) throw new ConfigError(variable, nameRule);
     if (!/^[0-9a-f]{24}$/.test(id)) {
-      throw new ConfigError("NOTESNOOK_TAGS", "each tag id must be 24 hexadecimal characters");
+      throw new ConfigError(variable, "each id must be 24 hexadecimal characters");
     }
     map[name] = id;
   }
@@ -110,7 +109,18 @@ export function loadConfig(env = {}) {
     ownerPassword: password(env),
     signingSecret: signingSecret(env),
     publicUrl: publicUrl(env),
-    tagMap: Object.freeze(tagMap(env)),
+    tagMap: Object.freeze(
+      idMap(env, "NOTESNOOK_TAGS", /^[a-z0-9_-]{1,40}$/, "tag names may use letters, numbers, dashes and underscores"),
+    ),
+    // Notebook names often have spaces and non-English letters.
+    notebookMap: Object.freeze(
+      idMap(
+        env,
+        "NOTESNOOK_NOTEBOOKS",
+        /^[\p{L}\p{M}\p{N} _\u200c-]{1,40}$/u,
+        "notebook names may use letters, numbers, spaces, dashes and underscores",
+      ),
+    ),
     rateLimitPerMinute: integer(env, "RATE_LIMIT_PER_MINUTE", 6, 1, 30),
     accessTokenTtlSeconds: integer(env, "ACCESS_TOKEN_TTL_SECONDS", 3600, 300, 86_400),
     refreshTokenTtlSeconds: integer(env, "REFRESH_TOKEN_TTL_SECONDS", 30 * 86_400, 3600, 366 * 86_400),
