@@ -104,7 +104,7 @@ Checked once by hand on 17 December 2026 (not by CI, and not repeated on every c
 Not tested at all:
 
 - Claude Desktop and Claude Code as clients. The OAuth and MCP flows are covered by scripted HTTP tests, including an end-to-end run through the Node adapter.
-- A Docker build or run. Docker was not available in the maintainers' environment.
+- The Docker compose file, or a real deployment on Docker. CI only builds the image, starts it and checks that it answers.
 - The Wrangler command-line deploy path, a Node install under systemd, and Cloudflare Tunnel or Tailscale Funnel.
 - The sign-in page in browsers other than the one used for the live check (Brave, a Chromium-based browser). A header that blocked the redirect to Claude was found and fixed during that check; scripted tests cannot see browser-enforced policy, so a similar problem in another browser would not be caught by CI.
 
