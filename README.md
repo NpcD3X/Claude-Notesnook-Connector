@@ -18,8 +18,6 @@ It cannot read, search, edit or delete notes, and it does not send attachments.
 
 <img src="docs/images/note-desktop.png" width="700" alt="A note in Notesnook on desktop with a title, text styles, numbered and nested lists, highlighted code blocks and a checklist">
 
-<img src="docs/images/note-table.png" width="420" alt="A table, a divider and a quote in the Notesnook mobile app">
-
 ## Contents
 
 1. [How it works](#1-how-it-works)
