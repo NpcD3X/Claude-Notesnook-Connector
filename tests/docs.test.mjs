@@ -8,8 +8,6 @@ const read = (file) => readFile(new URL(file, root), "utf8");
 test("docs: README has every required section", async () => {
   const readme = await read("README.md");
   const sections = [
-    "What it is, and what it is not",
-    "Not affiliated",
     "How it works",
     "Before you start",
     "Step 1: create the Notesnook inbox key",
@@ -19,7 +17,8 @@ test("docs: README has every required section", async () => {
     "Step 5: test it",
     "Updating, rotating and uninstalling",
     "Troubleshooting",
-    "Security, limits, configuration and FAQ",
+    "Security, limits and configuration",
+    "FAQ",
   ];
   for (const section of sections) assert.ok(readme.includes(section), `README has: ${section}`);
   assert.match(readme, /not tested by the maintainers/i);

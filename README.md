@@ -4,47 +4,39 @@ Claude Notesnook is a small, self-hosted MCP server that lets Claude save a note
 
 > **Not affiliated.** This is an independent project. It is not made by, endorsed by or associated with Notesnook (Streetwriters) or Anthropic. It only uses Notesnook's public Inbox API. **Use at your own risk; no warranty** (see [LICENSE](LICENSE)).
 
+## Features
+
+- **Save from Claude:** ask Claude to save something and it lands in Notesnook.
+- **Markdown kept:** headings, code blocks, nested lists, checklists, tables, quotes, links and text styles.
+- **Organise:** tags and notebooks by name (optional setup), pin and favorite.
+- **Private:** write-only, password sign-in, and no copy of your notes is stored.
+- **Host it your way:** free Cloudflare Worker, Docker, or plain Node 22. No runtime dependencies.
+
+It cannot read, search, edit or delete notes, and it does not send attachments.
+
+### What a saved note looks like
+
+<img src="docs/images/note-desktop.png" width="700" alt="A note in Notesnook on desktop with a title, text styles, numbered and nested lists, highlighted code blocks and a checklist">
+
+<img src="docs/images/note-table.png" width="420" alt="A table, a divider and a quote in the Notesnook mobile app">
+
 ## Contents
 
-1. [What it is, and what it is not](#1-what-it-is-and-what-it-is-not)
-2. [Not affiliated](#2-not-affiliated)
-3. [How it works](#3-how-it-works)
-4. [Before you start](#4-before-you-start)
-5. [Step 1: create the Notesnook inbox key](#5-step-1-create-the-notesnook-inbox-key)
-6. [Step 2: choose a host](#6-step-2-choose-a-host)
-7. [Step 3: install the server](#7-step-3-install-the-server)
-8. [Step 4: add it to Claude](#8-step-4-add-it-to-claude)
-9. [Step 5: test it](#9-step-5-test-it)
-10. [Updating, rotating and uninstalling](#10-updating-rotating-and-uninstalling)
-11. [Troubleshooting](#11-troubleshooting)
-12. [Security, limits, configuration and FAQ](#12-security-limits-configuration-and-faq)
+1. [How it works](#1-how-it-works)
+2. [Before you start](#2-before-you-start)
+3. [Step 1: create the Notesnook inbox key](#3-step-1-create-the-notesnook-inbox-key)
+4. [Step 2: choose a host](#4-step-2-choose-a-host)
+5. [Step 3: install the server](#5-step-3-install-the-server)
+6. [Step 4: add it to Claude](#6-step-4-add-it-to-claude)
+7. [Step 5: test it](#7-step-5-test-it)
+8. [Updating, rotating and uninstalling](#8-updating-rotating-and-uninstalling)
+9. [Troubleshooting](#9-troubleshooting)
+10. [Security, limits and configuration](#10-security-limits-and-configuration)
+11. [FAQ](#11-faq)
 
 ---
 
-## 1. What it is, and what it is not
-
-It is one MCP server, run by you, that gives Claude a single tool: save a note to Notesnook. You add it to Claude as a custom connector, sign in once with a password you choose, and after that Claude can save notes you ask it to save. It runs on a free Cloudflare Worker, in Docker, or as plain Node 22 on any computer you already own.
-
-**What it is not:**
-
-- **Not a reader.** The Notesnook Inbox API is write-only. There is no search, read, edit or delete tool, and the server never sees your existing notes.
-- **Not a sync client.** It does not replace the Notesnook apps or sync your account.
-- **Not multi-user.** One server belongs to one owner with one password.
-- **Not a notes store.** It keeps no copy of any note. Notesnook encrypts the note on its side; the server only relays it.
-- **Not an AI feature.** It does not call a model, summarise, or rewrite anything. Claude writes the note; this server validates and delivers it.
-- **Not a second approval screen.** Claude already shows you the note and asks before it runs a tool. Keep that approval on. This server adds no other prompt.
-
-## 2. Not affiliated
-
-This is an independent, unofficial project. It is not made by, endorsed by or associated with Notesnook (Streetwriters) or Anthropic. It only uses Notesnook's public Inbox API.
-
-- Notesnook is open source: <https://github.com/streetwriters/notesnook>
-- The Inbox API guide: <https://notesnook.com/help/inbox-api/getting-started>
-- Claude's connector documentation: <https://claude.com/docs/connectors/custom/add-unlisted>
-
-No logos are used. The names Notesnook, Claude and Anthropic belong to their owners and are used only to describe what this project connects to. **Use at your own risk; there is no warranty** (see [LICENSE](LICENSE)).
-
-## 3. How it works
+## 1. How it works
 
 ```
 Claude  ──MCP over HTTPS──▶  your server  ──POST──▶  inbox.notesnook.com
@@ -67,18 +59,18 @@ What is stored where:
 
 The server can see the note in plain text for the moment it takes to send it, because it has to build the HTML and call the Inbox API. It does not log the note, store it, or send it anywhere except `inbox.notesnook.com`. There is no telemetry and no analytics.
 
-## 4. Before you start
+## 2. Before you start
 
 You need:
 
 1. **A Notesnook account with the Inbox API enabled.** The setting is in the Notesnook app under **Settings > Account > Inbox**. The Inbox API guide above walks through it.
 2. **A place to run the server.** A Cloudflare account on the Workers free plan, a computer with Docker, or a computer with Node 22. A Raspberry Pi is enough.
-3. **A public HTTPS URL on port 443.** Claude connects to your server from Anthropic's infrastructure, so `localhost` will not work for the real connector. You need a domain and a reverse proxy, or a tunnel. Section 6 covers this.
+3. **A public HTTPS URL on port 443.** Claude connects to your server from Anthropic's infrastructure, so `localhost` will not work for the real connector. You need a domain and a reverse proxy, or a tunnel. Section 4 covers this.
 4. **A Claude plan that allows custom connectors.** Free allows one custom connector; paid plans allow more.
 
 You do **not** need a credit card, a paid Cloudflare plan or a database. The server has no runtime dependencies.
 
-## 5. Step 1: create the Notesnook inbox key
+## 3. Step 1: create the Notesnook inbox key
 
 Do this once per server (or once per device you want to revoke separately).
 
@@ -86,6 +78,9 @@ Do this once per server (or once per device you want to revoke separately).
 2. Go to **Settings > Account > Inbox**. In the mobile app the entry is called **Inbox API** and sits in the account settings.
 3. Turn on **Enable Inbox API**. If Notesnook asks about a PGP key, let it generate one, or use your own. Notesnook validates the key before saving it.
 4. In the **API Keys** section, choose **Create Key**. Depending on the app version, Notesnook may already have made a default key when you turned the API on; prefer a key of your own, so you can revoke it without touching anything else that uses the Inbox API.
+
+   <img src="docs/images/inbox-settings.png" width="700" alt="Notesnook settings with arrows pointing to Inbox and the Create Key button">
+
 5. Name it something you will recognise, for example `claude-notesnook`.
 6. Choose an expiry: `1 day`, `1 week`, `1 month` (the default), `1 year`, or `Never`. A shorter expiry is safer; when it expires, notes stop arriving with a 401 until you create a new key.
 7. Copy the key. It is shown once. Treat it like a password.
@@ -96,9 +91,9 @@ Keep the key out of this repository, out of chat messages, and out of screenshot
 
 **If notes do not arrive:** Notesnook keeps failed inbox items under **Settings > Account > Inbox > Failed inbox items**. That list names the field that failed. A note that arrives as a code block is not in that list; it means the HTML was unbalanced (this server prevents that).
 
-**Tags and notebooks (optional):** the Inbox API only accepts IDs, not names. You can set this up after installing: see [7d. Add tags and notebooks](#7d-add-tags-and-notebooks-optional).
+**Tags and notebooks (optional):** the Inbox API only accepts IDs, not names. You can set this up after installing: see [5d. Add tags and notebooks](#5d-add-tags-and-notebooks-optional).
 
-## 6. Step 2: choose a host
+## 4. Step 2: choose a host
 
 | Host | Cost | Good for | Public HTTPS |
 | --- | --- | --- | --- |
@@ -118,7 +113,7 @@ Claude connects from Anthropic's infrastructure, not from your browser. A privat
 
 `PUBLIC_URL` must be that public origin, with no path and no trailing slash: `https://notes.example.com`, not `https://notes.example.com/mcp` and not `http://localhost:8787` (except for a local test). The server refuses `http://` except on localhost, and it refuses the example domain.
 
-## 7. Step 3: install the server
+## 5. Step 3: install the server
 
 Clone the repository once:
 
@@ -136,9 +131,9 @@ openssl rand -base64 24   # OWNER_PASSWORD (or use a long passphrase you remembe
 
 `SIGNING_SECRET` signs OAuth tokens, client registrations and the login form. Keep it stable: changing it signs everyone out and makes Claude register again. `OWNER_PASSWORD` is what you type when Claude asks you to sign in. It must be at least 12 characters.
 
-The full list of variables is in [section 12](#configuration-reference).
+The full list of variables is in [section 10](#configuration-reference).
 
-### 7a. Cloudflare Workers
+### 5a. Cloudflare Workers
 
 There are two ways in. **Option 1 (dashboard, no command line)** was run end to end on a real Cloudflare account on 17 December 2026: deploy, sign in from Claude, one note delivered. **Option 2 (Wrangler)** follows Cloudflare's documentation and is **not tested by the maintainers**. Both use the same Worker code.
 
@@ -220,7 +215,7 @@ The connector URL is `https://claude-notesnook.<your-subdomain>.workers.dev/mcp`
 
 **Optional local test before deploying:** create `deploy/cloudflare/.dev.vars` (it is gitignored) with the four variables, then run `npx wrangler dev --config deploy/cloudflare/wrangler.toml`. Use `PUBLIC_URL=http://localhost:8787` for that local test only. The maintainers did not run this command.
 
-### 7b. Docker
+### 5b. Docker
 
 > **What is checked for Docker.** CI builds this image, starts it and checks that it answers. The compose file, a reverse proxy and a real Claude sign-in against a Docker host are **not tested by the maintainers**.
 
@@ -261,7 +256,7 @@ The connector URL is `https://claude-notesnook.<your-subdomain>.workers.dev/mcp`
 
 To see logs: `docker compose -f deploy/docker/compose.yaml logs -f`. The server does not log notes or secrets.
 
-### 7c. Plain Node 22 on a VPS, Raspberry Pi or home server
+### 5c. Plain Node 22 on a VPS, Raspberry Pi or home server
 
 > The server code and this adapter are covered by the end-to-end test. The maintainers did not run this exact installation on a VPS or Pi.
 
@@ -356,7 +351,7 @@ To see logs: `docker compose -f deploy/docker/compose.yaml logs -f`. The server 
 
 7. The connector URL is `https://notes.example.com/mcp` (or your tunnel hostname plus `/mcp`).
 
-### 7d. Add tags and notebooks (optional)
+### 5d. Add tags and notebooks (optional)
 
 The Inbox API takes tag IDs, not names. `NOTESNOOK_TAGS` tells the server which ID belongs to which name.
 
@@ -409,7 +404,7 @@ Then ask, for example, "save this to my projects notebook". The configured tag a
 
 **Pin and favorite:** ask Claude to "pin this note" or "add it to favorites". No setup is needed.
 
-## 8. Step 4: add it to Claude
+## 6. Step 4: add it to Claude
 
 These steps follow Claude's custom connector documentation. A real Claude account on the Free plan was connected to a real deployment on 17 December 2026 and a note arrived in Notesnook. The button labels below come from Claude's documentation and may differ slightly from what you see.
 
@@ -424,9 +419,9 @@ These steps follow Claude's custom connector documentation. A real Claude accoun
 
 On the Free plan you can add one custom connector. On paid plans you can add more. Add it once in Claude; the Claude apps that support custom connectors use the same connector, so you do not run a separate server per device.
 
-**If the connector cannot connect,** see [Troubleshooting](#11-troubleshooting). The most common cause is a `PUBLIC_URL` that does not match the URL you typed into Claude exactly.
+**If the connector cannot connect,** see [Troubleshooting](#9-troubleshooting). The most common cause is a `PUBLIC_URL` that does not match the URL you typed into Claude exactly.
 
-## 9. Step 5: test it
+## 7. Step 5: test it
 
 1. In a Claude chat with the connector enabled, ask:
 
@@ -446,7 +441,7 @@ curl -fsS https://notes.example.com/healthz
 
 A 401 from `/mcp` without a token is expected and healthy; it is how Claude starts the OAuth flow.
 
-## 10. Updating, rotating and uninstalling
+## 8. Updating, rotating and uninstalling
 
 ### Update the server
 
@@ -489,7 +484,7 @@ Rotating `SIGNING_SECRET` invalidates access tokens and the signed client regist
    - Node: stop and disable the service, then delete the code and `STORAGE_DIR`.
 4. Optionally turn off **Enable Inbox API** in Notesnook. This revokes every key and deletes unsynced inbox items, so only do it if you want that.
 
-## 11. Troubleshooting
+## 9. Troubleshooting
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
@@ -514,7 +509,7 @@ Rotating `SIGNING_SECRET` invalidates access tokens and the signed client regist
 | **Cloudflare: KV id error on deploy** | The placeholder id is still in `wrangler.toml`. | Run `npx wrangler kv namespace create OAUTH_KV` and paste the id. |
 | **Claude shows "No tools"** | The connector connected but the tool list failed. | Check `/mcp` returns 401 without a token (expected), then reconnect. Check the Worker logs with `npx wrangler tail`. |
 
-## 12. Security, limits, configuration and FAQ
+## 10. Security, limits and configuration
 
 ### Security model in one page
 
@@ -567,10 +562,13 @@ All values come from the environment. Required values stop the server if missing
 
 The server refuses to start (Node) or returns `500 server_misconfigured` (Cloudflare) when a required value is missing or too weak. The message names the variable and the rule, never the value.
 
-### FAQ
+## 11. FAQ
 
 **Can it read or search my notes?**
 No. The Inbox API is write-only, and the server has no read tool. It cannot see notes you already have.
+
+**Does it ask before saving?**
+Claude shows you the note and asks before it runs the tool. Keep that approval on; this server adds no prompt of its own.
 
 **Can more than one person use one server?**
 No. It is a single-owner server. Run one instance per person if you need more.
@@ -615,6 +613,9 @@ Write normal Markdown. Notesnook only accepts HTML, so the server converts it:
 | `\*` | A literal `*` |
 
 Differences from other Markdown: each line stays on its own line. Code blocks need fences (indented code is not detected). Footnotes, reference-style links, underlined headings and table column alignment are not supported. Raw HTML is escaped, never passed through, so a stray tag cannot turn the note into a code block.
+
+**Where can I read more?**
+[Notesnook's source](https://github.com/streetwriters/notesnook), its [Inbox API guide](https://notesnook.com/help/inbox-api/getting-started) and [Claude's connector documentation](https://claude.com/docs/connectors/custom/add-unlisted).
 
 **How do I know it is working?**
 `curl -fsS https://your-host/healthz` returns `{"ok":true,"service":"claude-notesnook"}`, and a test note appears in Notesnook after a sync.
