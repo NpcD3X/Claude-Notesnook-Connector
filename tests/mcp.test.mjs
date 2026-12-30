@@ -336,10 +336,11 @@ test("mcp: the confirmation lists only what was sent", async () => {
   await withFetch(
     async () => ok(),
     async () => {
+      const own = memoryStorage();
       const call = async (args) => {
-        const env = testEnv();
+        const env = testEnv({ RATE_LIMIT_PER_MINUTE: "30" });
         const request = await mcpRequest(rpc(1, "tools/call", { name: "save_note", arguments: { title: "t", body: "b", ...args } }), { env });
-        return (await (await handle(request, env, undefined)).json()).result.content[0].text;
+        return (await (await coreHandle(request, env, own)).json()).result.content[0].text;
       };
       assert.doesNotMatch(await call({ tags: [], pinned: false }), /Sent with/);
       const pinned = await call({ pinned: true, favorite: true });

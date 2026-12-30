@@ -61,7 +61,7 @@ test("client: saveNote posts the payload with the raw inbox key", async () => {
     { inboxKey: "test-key", fetchImpl },
   );
 
-  assert.deepEqual(result, { ok: true, status: 200, confirmed: true });
+  assert.deepEqual(result, { ok: true, status: 200, confirmed: true, sent: { tags: 0, notebooks: 0, pinned: false, favorite: false } });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, INBOX_URL);
   assert.equal(calls[0].init.method, "POST");
@@ -74,7 +74,7 @@ test("client: saveNote posts the payload with the raw inbox key", async () => {
 test("client: 200 without success:true is reported as unconfirmed", async () => {
   const { fetchImpl } = capture(json(200, { ok: true }));
   const result = await saveNote({ title: "Hello", body: "World" }, { inboxKey: "k", fetchImpl });
-  assert.deepEqual(result, { ok: true, status: 200, confirmed: false });
+  assert.deepEqual(result, { ok: true, status: 200, confirmed: false, sent: { tags: 0, notebooks: 0, pinned: false, favorite: false } });
 });
 
 test("client: HTML is balanced, escaped and keeps light structure", () => {
