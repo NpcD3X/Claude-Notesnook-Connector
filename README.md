@@ -14,6 +14,12 @@ Claude Notesnook is a small, self-hosted MCP server that lets Claude save a note
 
 It cannot read, search, edit or delete notes, and it does not send attachments.
 
+### What a saved note looks like
+
+<img src="docs/images/note-desktop.png" width="700" alt="A note in Notesnook on desktop with a title, text styles, numbered and nested lists, highlighted code blocks and a checklist">
+
+<img src="docs/images/note-table.png" width="420" alt="A table, a divider and a quote in the Notesnook mobile app">
+
 ## Contents
 
 1. [What it is, and what it is not](#1-what-it-is-and-what-it-is-not)
@@ -96,6 +102,9 @@ Do this once per server (or once per device you want to revoke separately).
 2. Go to **Settings > Account > Inbox**. In the mobile app the entry is called **Inbox API** and sits in the account settings.
 3. Turn on **Enable Inbox API**. If Notesnook asks about a PGP key, let it generate one, or use your own. Notesnook validates the key before saving it.
 4. In the **API Keys** section, choose **Create Key**. Depending on the app version, Notesnook may already have made a default key when you turned the API on; prefer a key of your own, so you can revoke it without touching anything else that uses the Inbox API.
+
+   <img src="docs/images/inbox-settings.png" width="700" alt="Notesnook settings with arrows pointing to Inbox and the Create Key button">
+
 5. Name it something you will recognise, for example `claude-notesnook`.
 6. Choose an expiry: `1 day`, `1 week`, `1 month` (the default), `1 year`, or `Never`. A shorter expiry is safer; when it expires, notes stop arriving with a 401 until you create a new key.
 7. Copy the key. It is shown once. Treat it like a password.
