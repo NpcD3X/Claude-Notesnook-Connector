@@ -41,6 +41,9 @@ test("notebooks: configuration accepts spaces and other scripts, rejects bad ids
   assert.deepEqual(Object.keys(config.notebookMap), ["reading list", "ghi chú", "دفتر"]);
   assert.throws(() => loadConfig(testEnv({ NOTESNOOK_NOTEBOOKS: "work:nope" })), /NOTESNOOK_NOTEBOOKS/);
   assert.throws(() => loadConfig(testEnv({ NOTESNOOK_NOTEBOOKS: ID })), /name:24-hex-id/);
+  const free = loadConfig(testEnv({ NOTESNOOK_NOTEBOOKS: `R&D:${ID},Bob's notes (v1.0) 📚:${OTHER}` }));
+  assert.deepEqual(Object.keys(free.notebookMap), ["r&d", "bob's notes (v1.0) 📚"]);
+  assert.throws(() => loadConfig(testEnv({ NOTESNOOK_NOTEBOOKS: `a:b:${ID}` })), /without commas or colons/);
 });
 
 test("notebooks: the tool lists configured names but never their ids", () => {

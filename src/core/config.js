@@ -112,13 +112,13 @@ export function loadConfig(env = {}) {
     tagMap: Object.freeze(
       idMap(env, "NOTESNOOK_TAGS", /^[a-z0-9_-]{1,40}$/, "tag names may use letters, numbers, dashes and underscores"),
     ),
-    // Notebook names often have spaces and non-English letters.
+    // Notebook names are free text: anything but the two separators.
     notebookMap: Object.freeze(
       idMap(
         env,
         "NOTESNOOK_NOTEBOOKS",
-        /^[\p{L}\p{M}\p{N} _\u200c-]{1,40}$/u,
-        "notebook names may use letters, numbers, spaces, dashes and underscores",
+        /^[^,:\p{Cc}]{1,64}$/u,
+        "notebook names must be 1 to 64 characters, without commas or colons",
       ),
     ),
     rateLimitPerMinute: integer(env, "RATE_LIMIT_PER_MINUTE", 6, 1, 30),

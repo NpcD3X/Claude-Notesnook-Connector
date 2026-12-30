@@ -397,7 +397,7 @@ How tags behave:
 - If a tag name is not configured, the note is **not saved**, and the error lists the configured names.
 - A `#hashtag` typed in the note text stays as text. It is not turned into a tag.
 
-**Notebooks** work the same way, with `NOTESNOOK_NOTEBOOKS`. Right-click a notebook, choose **Copy ID**, and add the pairs where your server runs, as in step 3. Notebook names may contain spaces and non-English letters, but not commas or colons:
+**Notebooks** work the same way, with `NOTESNOOK_NOTEBOOKS`. Right-click a notebook, choose **Copy ID**, and add the pairs where your server runs, as in step 3. A notebook name is 1 to 64 characters and may contain anything except commas and colons:
 
 ```
 NOTESNOOK_NOTEBOOKS=projects:0123456789abcdef01234567,reading list:89abcdef0123456789abcdef
@@ -555,7 +555,7 @@ All values come from the environment. Required values stop the server if missing
 | `SIGNING_SECRET` | Yes | — | Signs access tokens, client registrations and the login form. At least 32 characters. Generate with `openssl rand -base64 48`. |
 | `PUBLIC_URL` | Yes | — | The public HTTPS origin, no path or trailing slash, for example `https://notes.example.com`. `http://` is allowed only for `localhost`/`127.0.0.1`. The example domain is refused. |
 | `NOTESNOOK_TAGS` | No | empty | Comma-separated `name:24hexid` pairs, for example `work:0123456789abcdef01234567`. |
-| `NOTESNOOK_NOTEBOOKS` | No | empty | The same format, for notebooks. Names may contain spaces. |
+| `NOTESNOOK_NOTEBOOKS` | No | empty | The same format, for notebooks. Names: up to 64 characters, no commas or colons. |
 | `RATE_LIMIT_PER_MINUTE` | No | `6` | `save_note` calls per minute, 1 to 30. |
 | `ACCESS_TOKEN_TTL_SECONDS` | No | `3600` | Access token lifetime, 300 to 86400. |
 | `REFRESH_TOKEN_TTL_SECONDS` | No | `2592000` | Refresh token lifetime, 3600 to 31622400. |
